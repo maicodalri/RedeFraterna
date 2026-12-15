@@ -10,7 +10,16 @@ const STORAGE_ENTIDADE_NOME_KEY = 'redefraterna_entidade_nome_v1';
 const STORAGE_ENTIDADE_SIGLA_KEY = 'redefraterna_entidade_sigla_v1';
 const STORAGE_LOGO_KEY = 'redefraterna_company_logo_v1';
 
-createApp({
+const rfClient = window.LdrCore.createClient({
+  apiBase: window.LdrCore.getApiBase(),
+  storagePrefix: 'redefraterna_',
+  tokenKey: STORAGE_TOKEN_KEY,
+  loginPath: '/api/login',
+  logoutOn403: false,
+  onUnauthorized: () => {}
+});
+
+const app = createApp({
   data() {
     return {
       token: localStorage.getItem(STORAGE_TOKEN_KEY) || '',
@@ -494,71 +503,30 @@ createApp({
     },
 
     async apiFetch(url, options = {}) {
-      const headers = Object.assign({
-        'Content-Type': 'application/json'
-      }, options.headers || {});
-
-      if (this.token) {
-        headers['Authorization'] = `Bearer ${this.token}`;
-      }
-
-      const relUrl = url.startsWith('/') ? url.slice(1) : url;
-      const response = await fetch(relUrl, Object.assign({}, options, { headers }));
-
-      if (response.status === 401) {
-        this.doLogout(false);
-        throw new Error('Sessão expirada ou não autorizada. Faça login novamente.');
-      }
-
-      if (response.status === 204) {
-        return null;
-      }
-
-      let data = null;
-      const text = await response.text();
-      if (text) {
-        try {
-          data = JSON.parse(text);
-        } catch (e) {
-          data = { raw: text };
+      try {
+        return await rfClient.apiFetch(url, options);
+      } catch (e) {
+        if (e && e.status === 401) {
+          this.doLogout(false);
+          throw new Error('Sessão expirada ou não autorizada. Faça login novamente.');
         }
+        throw e;
       }
-
-      if (!response.ok) {
-        const msg = (data && data.error) ? data.error : `Erro HTTP ${response.status}`;
-        throw new Error(msg);
-      }
-
-      return data;
     },
 
     async doLogin() {
       this.loading = true;
       this.loginError = '';
       try {
-        const payload = {
-          usuario: this.loginForm.usuario.trim(),
-          senha: this.loginForm.senha,
-          tenantalias: (this.loginForm.tenantalias || 'redefraterna').trim(),
-          systemid: 5
-        };
-
-        const res = await fetch('api/login', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload)
-        });
-
-        const data = await res.json();
-        if (!res.ok) {
-          throw new Error(data.error || 'Falha no login');
-        }
+        const usuario = this.loginForm.usuario.trim();
+        const tenantalias = (this.loginForm.tenantalias || 'redefraterna').trim();
+        const data = await rfClient.doLogin(usuario, this.loginForm.senha, tenantalias, 5);
 
         this.token = data.token;
-        this.currentUser = payload.usuario;
+        this.currentUser = usuario;
         this.currentUserType = data.user_type || 'F';
 
-        const logoVal = (data.logo || data.Logo || data.LOGO || '').trim();
+        const logoVal = window.LdrCore.normalizeLogoSrc(data.logo || data.Logo || data.LOGO || '');
         this.companyLogo = logoVal;
         this.logoLoadFailed = false;
         if (logoVal) {
@@ -567,10 +535,9 @@ createApp({
           localStorage.removeItem(STORAGE_LOGO_KEY);
         }
 
-        localStorage.setItem(STORAGE_TOKEN_KEY, this.token);
         localStorage.setItem(STORAGE_USER_KEY, this.currentUser);
         localStorage.setItem(STORAGE_TYPE_KEY, this.currentUserType);
-        localStorage.setItem(STORAGE_TENANT_KEY, payload.tenantalias);
+        localStorage.setItem(STORAGE_TENANT_KEY, tenantalias);
 
         this.loginForm.senha = '';
         this.activeTab = 'dashboard';
@@ -2072,4 +2039,10 @@ createApp({
       }
     }
   }
-}).mount('#app');
+});
+
+if (window.LdrComponents) {
+  window.LdrComponents.register(app);
+}
+
+app.mount('#app');
