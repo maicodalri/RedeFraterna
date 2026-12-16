@@ -65,6 +65,9 @@
     </RunParams>
     <RequiredPackages>
       <Item>
+        <PackageName Value="HashLib4PascalPackage"/>
+      </Item>
+      <Item>
         <PackageName Value="zcomponent"/>
       </Item>
     </RequiredPackages>
@@ -115,7 +118,7 @@
     <Version Value="11"/>
     <PathDelim Value="\"/>
     <Target>
-      <Filename Value="D:\Desenv\Output\RedeFraterna\RedeFraternaServer"/>
+      <Filename Value="D:\Desenv\Output\LDRSis\RedeFraternaServer"/>
     </Target>
     <SearchPaths>
       <IncludeFiles Value="$(ProjOutDir)"/>

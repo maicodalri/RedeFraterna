@@ -9,18 +9,19 @@ uses
   Classes, SysUtils, IniFiles,
   ZConnection, ZDataset,
   twapi.SQLBuilder,
-  sha1;
+  twapi.Argon2Helper;
 
 type
   { TRedeFraternaSeeds }
   TRedeFraternaSeeds = class
   public
+    class procedure EnsureAdminUser(AConn: TZConnection);
     class procedure SeedInitialData(AConn: TZConnection);
   end;
 
 implementation
 
-class procedure TRedeFraternaSeeds.SeedInitialData(AConn: TZConnection);
+class procedure TRedeFraternaSeeds.EnsureAdminUser(AConn: TZConnection);
 var
   LQry: TZQuery;
   LSenhaHash, LConfFile, LNomeMantenedora, LSiglaMantenedora, LCidadeMantenedora, LUFMantenedora: string;
@@ -74,7 +75,7 @@ begin
     if LQry.Fields[0].AsInteger = 0 then
     begin
       LQry.Close;
-      LSenhaHash := SHA1Print(SHA1String('admin123'));
+      LSenhaHash := TArgon2Helper.GerarHash('trocar123');
       LQry.SQL.Text :=
         'INSERT INTO usuarios (login, nome, senha_hash, tipo, ativo) ' +
         'VALUES (:login, :nome, :senha_hash, :tipo, :ativo)';
@@ -84,31 +85,63 @@ begin
       LQry.ParamByName('tipo').AsString := 'A';
       LQry.ParamByName('ativo').AsString := 'S';
       LQry.ExecSQL;
+    end;
+  finally
+    LQry.Free;
+  end;
+end;
 
+class procedure TRedeFraternaSeeds.SeedInitialData(AConn: TZConnection);
+var
+  LQry: TZQuery;
+begin
+  if (AConn = nil) or (not AConn.Connected) then Exit;
+
+  EnsureAdminUser(AConn);
+
+  LQry := TZQuery.Create(nil);
+  try
+    LQry.Connection := AConn;
+    LQry.SQL.Text := SQLSelectFrom('centros_espiritas', AConn.Protocol).BuildCount;
+    LQry.Open;
+    if LQry.Fields[0].AsInteger = 0 then
+    begin
+      LQry.Close;
       // Insere também perfis de exemplo vinculados ao Centro Espírita #1 (CEAK) para facilitar os testes iniciais
-      LQry.Close;
-      LQry.SQL.Text :=
-        'INSERT INTO usuarios (centro_id, login, nome, senha_hash, tipo, ativo) ' +
-        'VALUES (:centro_id, :login, :nome, :senha_hash, :tipo, :ativo)';
-      LQry.ParamByName('centro_id').AsInteger := 1;
-      LQry.ParamByName('login').AsString := 'operador';
-      LQry.ParamByName('nome').AsString := 'Operador do Sistema (CEAK)';
-      LQry.ParamByName('senha_hash').AsString := SHA1Print(SHA1String('123456'));
-      LQry.ParamByName('tipo').AsString := 'O';
-      LQry.ParamByName('ativo').AsString := 'S';
-      LQry.ExecSQL;
+      LQry.SQL.Text := 'SELECT COUNT(*) FROM usuarios WHERE LOWER(login) = ''operador''';
+      LQry.Open;
+      if LQry.Fields[0].AsInteger = 0 then
+      begin
+        LQry.Close;
+        LQry.SQL.Text :=
+          'INSERT INTO usuarios (centro_id, login, nome, senha_hash, tipo, ativo) ' +
+          'VALUES (:centro_id, :login, :nome, :senha_hash, :tipo, :ativo)';
+        LQry.ParamByName('centro_id').AsInteger := 1;
+        LQry.ParamByName('login').AsString := 'operador';
+        LQry.ParamByName('nome').AsString := 'Operador do Sistema (CEAK)';
+        LQry.ParamByName('senha_hash').AsString := TArgon2Helper.GerarHash('123456');
+        LQry.ParamByName('tipo').AsString := 'O';
+        LQry.ParamByName('ativo').AsString := 'S';
+        LQry.ExecSQL;
+      end;
 
       LQry.Close;
-      LQry.SQL.Text :=
-        'INSERT INTO usuarios (centro_id, login, nome, senha_hash, tipo, ativo) ' +
-        'VALUES (:centro_id, :login, :nome, :senha_hash, :tipo, :ativo)';
-      LQry.ParamByName('centro_id').AsInteger := 1;
-      LQry.ParamByName('login').AsString := 'familia';
-      LQry.ParamByName('nome').AsString := 'Operador da Família (CEAK)';
-      LQry.ParamByName('senha_hash').AsString := SHA1Print(SHA1String('123456'));
-      LQry.ParamByName('tipo').AsString := 'F';
-      LQry.ParamByName('ativo').AsString := 'S';
-      LQry.ExecSQL;
+      LQry.SQL.Text := 'SELECT COUNT(*) FROM usuarios WHERE LOWER(login) = ''familia''';
+      LQry.Open;
+      if LQry.Fields[0].AsInteger = 0 then
+      begin
+        LQry.Close;
+        LQry.SQL.Text :=
+          'INSERT INTO usuarios (centro_id, login, nome, senha_hash, tipo, ativo) ' +
+          'VALUES (:centro_id, :login, :nome, :senha_hash, :tipo, :ativo)';
+        LQry.ParamByName('centro_id').AsInteger := 1;
+        LQry.ParamByName('login').AsString := 'familia';
+        LQry.ParamByName('nome').AsString := 'Operador da Família (CEAK)';
+        LQry.ParamByName('senha_hash').AsString := TArgon2Helper.GerarHash('123456');
+        LQry.ParamByName('tipo').AsString := 'F';
+        LQry.ParamByName('ativo').AsString := 'S';
+        LQry.ExecSQL;
+      end;
 
       // Dados iniciais de demonstração em SQLite
       if SameText(AConn.Protocol, 'sqlite') then

@@ -8,8 +8,9 @@ interface
 uses
   Classes, SysUtils, ZConnection, ZDataset,
   twapi.Types, twapi.TextFileLog, twapi.SQLBuilder,
-  twapi.Controller.PoolConn, twapi.Auth, sha1,
-  RedeFraterna.Database.Schema, RedeFraterna.Constants;
+  twapi.Controller.PoolConn, twapi.Auth,
+  RedeFraterna.Database.Schema, RedeFraterna.Constants,
+  twapi.Argon2Helper;
 
 type
 
@@ -48,7 +49,7 @@ var
   LQryTenant: TZQuery;
   LTargetDB: string;
   LTenantConn: TZConnection;
-  LSenhaHash: string;
+  LHashSalvo: string;
 begin
   Result := False;
   AUserId := 0;
@@ -75,8 +76,6 @@ begin
       // Garante que o schema operacional do tenant exista
       TRedeFraternaSchema.EnsureTenantSchema(LTenantConn);
 
-      LSenhaHash := SHA1Print(SHA1String(APass));
-
       LQryTenant := TZQuery.Create(nil);
       try
         LQryTenant.Connection := LTenantConn;
@@ -99,9 +98,10 @@ begin
           Exit(False);
         end;
 
-        // Aceita comparação pelo hash SHA1 ou texto plano caso tenha sido inserido manualmente no banco
-        if (not SameText(LQryTenant.FieldByName('senha_hash').AsString, LSenhaHash)) and
-           (LQryTenant.FieldByName('senha_hash').AsString <> APass) then
+        // Aceita comparação pelo hash Argon2id ou texto plano caso tenha sido inserido manualmente no banco
+        LHashSalvo := Trim(LQryTenant.FieldByName('senha_hash').AsString);
+        if (not TArgon2Helper.VerificarSenha(APass, LHashSalvo)) and
+           (LHashSalvo <> APass) then
         begin
           AErrorMsg := 'Senha incorreta.';
           Exit(False);

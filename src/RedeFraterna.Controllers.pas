@@ -16,7 +16,7 @@ unit RedeFraterna.Controllers;
 interface
 
 uses
-  Classes, SysUtils, StrUtils, IniFiles, DB, fpjson, jsonparser, sha1, Base64,
+  Classes, SysUtils, StrUtils, IniFiles, DB, fpjson, jsonparser, twapi.Argon2Helper, Base64,
   Horse, Horse.Commons, ZConnection, ZDataset, DataSet.Serialize,
   twapi.Types, twapi.SQLBuilder, twapi.Controller, twapi.Controller.PoolConn,
   twapi.Auth, twapi.LicMan, twapi.TextFileLog,
@@ -788,11 +788,11 @@ begin
     LSenha := Trim(AJSONObject.Get('senha', ''));
     AJSONObject.Delete('senha');
     if LSenha <> '' then
-      AJSONObject.Strings['senha_hash'] := SHA1Print(SHA1String(LSenha));
+      AJSONObject.Strings['senha_hash'] := TArgon2Helper.GerarHash(LSenha);
   end;
 
   if (AJSONObject.Find('senha_hash') = nil) or (Trim(AJSONObject.Get('senha_hash', '')) = '') then
-    AJSONObject.Strings['senha_hash'] := SHA1Print(SHA1String('123456'));
+    AJSONObject.Strings['senha_hash'] := TArgon2Helper.GerarHash('trocar123');
 
   if AJSONObject.Find('ativo') = nil then
     AJSONObject.Strings['ativo'] := 'S';
@@ -847,7 +847,7 @@ begin
     LSenha := Trim(AJSONObject.Get('senha', ''));
     AJSONObject.Delete('senha');
     if LSenha <> '' then
-      AJSONObject.Strings['senha_hash'] := SHA1Print(SHA1String(LSenha));
+      AJSONObject.Strings['senha_hash'] := TArgon2Helper.GerarHash(LSenha);
   end;
 end;
 
@@ -2074,7 +2074,7 @@ var
   LQry: TZQuery;
   LBody: TJSONObject;
   LParser: TJSONParser;
-  LSenhaAtual, LNovaSenha, LConfirmaSenha, LHashAtual, LNovoHash: string;
+  LSenhaAtual, LNovaSenha, LConfirmaSenha, LHashSalvo, LNovoHash: string;
 begin
   LTokenData := ValidateToken(GetTokenByReq(Req));
   if (not LTokenData.IsValid) or (LTokenData.UserId <= 0) then
@@ -2137,14 +2137,14 @@ begin
           Exit;
         end;
 
-        LHashAtual := SHA1Print(SHA1String(LSenhaAtual));
-        if not SameText(Trim(LQry.FieldByName('senha_hash').AsString), LHashAtual) then
+        LHashSalvo := Trim(LQry.FieldByName('senha_hash').AsString);
+        if not TArgon2Helper.VerificarSenha(LSenhaAtual, LHashSalvo) then
         begin
           Res.Status(400).Send('{"error": "A senha atual está incorreta."}').ContentType(CONTENT_TYPE_JSON);
           Exit;
         end;
 
-        LNovoHash := SHA1Print(SHA1String(LNovaSenha));
+        LNovoHash := TArgon2Helper.GerarHash(LNovaSenha);
         LQry.Close;
         LQry.SQL.Text := 'UPDATE usuarios SET senha_hash = :hash WHERE id = :id';
         LQry.ParamByName('hash').AsString := LNovoHash;

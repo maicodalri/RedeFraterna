@@ -16,7 +16,7 @@ interface
 
 uses
   Classes, SysUtils, SyncObjs, DB, ZConnection, ZDataset,
-  twapi.SQLBuilder, twapi.TextFileLog,
+  twapi.SQLBuilder, twapi.TextFileLog, twapi.LicMan,
   RedeFraterna.Constants, RedeFraterna.Database.Seeds;
 
 type
@@ -471,8 +471,12 @@ begin
   CreateIndexSafe(AConn, LBuilder.BuildCreateIndex('idx_downloads_publico', ['publico', 'ativo']));
   CreateIndexSafe(AConn, LBuilder.BuildCreateIndex('idx_downloads_centro', ['centro_id']));
 
-  // Popula dados iniciais se o banco estiver vazio
-  TRedeFraternaSeeds.SeedInitialData(AConn);
+  // Garante o usuário administrador inicial em qualquer ambiente (inclusive produção)
+  TRedeFraternaSeeds.EnsureAdminUser(AConn);
+
+  // Popula dados iniciais de demonstração se o ambiente não for produção ("P")
+  if not SameText(TTwLicMan.GetTenantEnv(AConn.Database), 'P') then
+    TRedeFraternaSeeds.SeedInitialData(AConn);
 
     GInitializedSchemas.Add(LDbKey);
   finally

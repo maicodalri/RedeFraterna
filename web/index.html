@@ -657,7 +657,7 @@
         <div class="pt-3 border-t border-slate-100">
           <p class="text-[11px] text-slate-400 text-center mb-2 font-medium">Acesso rápido de demonstração (3 Perfis):</p>
           <div class="grid grid-cols-3 gap-1.5 text-[11px]">
-            <button type="button" @click="fillDemoLogin('admin', 'admin123')"
+            <button type="button" @click="fillDemoLogin('admin', 'trocar123')"
                     class="py-1.5 px-2 rounded border border-slate-200 hover:bg-sky-50 hover:border-sky-300 text-slate-600 font-medium transition text-center">
               <div class="font-bold text-sky-700">Administrador</div>
               <div class="text-[10px] text-slate-400">admin</div>
@@ -3331,6 +3331,12 @@
 
   </div>
 
+  <ldr-default-password-modal
+    :show="showDefaultPasswordModal"
+    @change-now="trocarSenhaPadraoAgora"
+    @dismiss="dispensarAlertaSenhaPadrao">
+  </ldr-default-password-modal>
+
   <!-- ===================================================================== -->
   <!-- MODAL 11: UPLOAD / EDIÇÃO DE ARQUIVO PARA DOWNLOAD (ADMIN)            -->
   <!-- ===================================================================== -->
@@ -3420,7 +3426,7 @@
 </div>
 
 <script src="shared/ldr-core.js?v=4"></script>
-<script src="shared/ldr-components.js?v=2"></script>
-<script src="app.js?v=20261215"></script>
+<script src="shared/ldr-components.js?v=4"></script>
+<script src="app.js?v=20261216"></script>
 </body>
 </html>

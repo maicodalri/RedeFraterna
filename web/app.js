@@ -230,6 +230,7 @@ const app = createApp({
       selectedLogDetail: null,
 
       showPasswordModal: false,
+      showDefaultPasswordModal: false,
       passwordForm: { senha_atual: '', nova_senha: '', confirma_senha: '' }
     };
   },
@@ -543,6 +544,9 @@ const app = createApp({
         this.activeTab = 'dashboard';
         this.notify(`Bem-vindo(a), ${this.currentUser}!`, 'success');
         await this.loadAllInitialData();
+        if (data && data.trocar_senha_padrao === true) {
+          this.showDefaultPasswordModal = true;
+        }
       } catch (err) {
         this.loginError = err.message;
       } finally {
@@ -1908,9 +1912,19 @@ const app = createApp({
     // =========================================================================
     // ALTERAR MINHA SENHA
     // =========================================================================
-    openPasswordModal() {
-      this.passwordForm = { senha_atual: '', nova_senha: '', confirma_senha: '' };
+    openPasswordModal(senhaAtualPadrao = '') {
+      this.passwordForm = { senha_atual: senhaAtualPadrao || '', nova_senha: '', confirma_senha: '' };
       this.showPasswordModal = true;
+    },
+
+    trocarSenhaPadraoAgora() {
+      this.showDefaultPasswordModal = false;
+      this.openPasswordModal('trocar123');
+    },
+
+    dispensarAlertaSenhaPadrao() {
+      this.showDefaultPasswordModal = false;
+      this.notify('Você optou por manter a senha padrão e assumiu o risco de segurança.', 'warning');
     },
 
     async changeMyPassword() {
