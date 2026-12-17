@@ -8,7 +8,7 @@ interface
 uses
   Classes, SysUtils, IniFiles,
   ZConnection, ZDataset,
-  twapi.SQLBuilder,
+  twapi.Types, twapi.SQLBuilder,
   twapi.Argon2Helper;
 
 type
@@ -75,7 +75,7 @@ begin
     if LQry.Fields[0].AsInteger = 0 then
     begin
       LQry.Close;
-      LSenhaHash := TArgon2Helper.GerarHash('trocar123');
+      LSenhaHash := TArgon2Helper.GerarHash(DEF_PASS);
       LQry.SQL.Text :=
         'INSERT INTO usuarios (login, nome, senha_hash, tipo, ativo) ' +
         'VALUES (:login, :nome, :senha_hash, :tipo, :ativo)';

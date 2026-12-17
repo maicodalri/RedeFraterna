@@ -792,7 +792,7 @@ begin
   end;
 
   if (AJSONObject.Find('senha_hash') = nil) or (Trim(AJSONObject.Get('senha_hash', '')) = '') then
-    AJSONObject.Strings['senha_hash'] := TArgon2Helper.GerarHash('trocar123');
+    AJSONObject.Strings['senha_hash'] := TArgon2Helper.GerarHash(DEF_PASS);
 
   if AJSONObject.Find('ativo') = nil then
     AJSONObject.Strings['ativo'] := 'S';
