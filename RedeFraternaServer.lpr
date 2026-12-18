@@ -13,7 +13,7 @@ uses
   twapi.OutPut,
   RedeFraterna_Console.Write,
   twapi.TextFileLog,
-  RedeFraterna.Core,
+  RedeFraterna.App,
   twapi.Auth,
   twapi.Controller,
   twapi.Controller.PoolConn,
@@ -25,13 +25,13 @@ uses
 
 begin
 
-  InitializeServer;
+  AppRedeFraterna.InitializeServer;
 
   ShowInfo;
 
   try
-    THorse.Listen(GConfigEnv.ServerPort, ServerListen);
+    AppRedeFraterna.ListenServer;
   finally
-    FinalizeServer;
+    AppRedeFraterna.FinalizeServer;
   end;
 end.

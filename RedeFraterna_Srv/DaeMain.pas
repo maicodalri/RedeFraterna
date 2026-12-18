@@ -7,7 +7,7 @@ interface
 
 uses
   Classes, SysUtils, DaemonApp, Horse,
-  twapi.Types, RedeFraterna.Core;
+  twapi.Types, RedeFraterna.App;
 
 type
 
@@ -73,17 +73,9 @@ end;
 procedure TDaemonMain.DataModuleCreate(Sender: TObject);
 begin
   try
-    // Garante que o diretório de trabalho seja a pasta do executável,
-    // evitando que o Windows Service execute a partir de C:\Windows\System32
-    SetCurrentDir(ExtractFilePath(ParamStr(0)));
-
-    // Força UTF-8 para que respostas JSON e templates web trafeguem sem truncamento ANSI
-    SetMultiByteConversionCodePage(CP_UTF8);
-    SetMultiByteRTLFileSystemCodePage(CP_UTF8);
-
-    LogService('Iniciando RedeFraterna.Core.InitializeServer...');
-    InitializeServer;
-    LogService('RedeFraterna.Core.InitializeServer concluido com sucesso.');
+    LogService('Iniciando AppRedeFraterna.InitializeServer...');
+    AppRedeFraterna.InitializeServer;
+    LogService('AppRedeFraterna.InitializeServer concluido com sucesso.');
   except
     on E: Exception do
     begin
@@ -113,9 +105,7 @@ procedure TDaemonMain.DataModuleStop(Sender: TCustomDaemon; var OK: Boolean);
 begin
   try
     LogService('Executando DataModuleStop...');
-    if THorse.IsRunning then
-      THorse.StopListen;
-    FinalizeServer;
+    AppRedeFraterna.StopServer;
     OK := True;
     LogService('DataModuleStop finalizado.');
   except
@@ -128,9 +118,7 @@ procedure TDaemonMain.DataModuleShutDown(Sender: TCustomDaemon);
 begin
   try
     LogService('Executando DataModuleShutDown...');
-    if THorse.IsRunning then
-      THorse.StopListen;
-    FinalizeServer;
+    AppRedeFraterna.StopServer;
     LogService('DataModuleShutDown finalizado.');
   except
     on E: Exception do
