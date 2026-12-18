@@ -9,10 +9,9 @@ uses
   Classes, SysUtils, IniFiles, Horse, ZConnection,
   twapi.Types, twapi.TextFileLog, twapi.Controller, twapi.Controller.PoolConn,
   twapi.Auth, twapi.Middlewares,
-  RedeFraterna.Constants, RedeFraterna.Database.Schema,
+  RedeFraterna.Database.Schema,
   RedeFraterna.Controllers, RedeFraterna.ClassServer;
 
-procedure EnsureDefaultConfFile;
 procedure ServerListen;
 procedure IndexPage(Req: THorseRequest; Res: THorseResponse);
 
@@ -29,50 +28,6 @@ implementation
 procedure ServerListen;
 begin
   WriteLogFmt('Servidor [UP] na porta [%d]. Horse Version [%s]', [THorse.Port, THorse.Version]);
-end;
-
-procedure EnsureDefaultConfFile;
-var
-  LConfFile: string;
-  LIni: TIniFile;
-  LSqliteDll: string;
-begin
-  LConfFile := GConfigEnv.ConfigFileName;
-  if Trim(LConfFile) = '' then
-    LConfFile := IncludeTrailingPathDelimiter(ExtractFilePath(ParamStr(0))) + REDEFRATERNA_CONFIG_FILE_NAME;
-
-  LIni := TIniFile.Create(LConfFile);
-  try
-    if not FileExists(LConfFile) then
-    begin
-      LSqliteDll := ExtractFilePath(ParamStr(0)) + 'sqlite3.dll';
-      if not FileExists(LSqliteDll) then
-        LSqliteDll := 'D:\Desenv\Output\RedeFraterna\sqlite3.dll';
-      if not FileExists(LSqliteDll) then
-        LSqliteDll := 'D:\Desenv\lazarus\EXE\sqlite3.dll';
-      if not FileExists(LSqliteDll) then
-        LSqliteDll := 'sqlite3.dll';
-
-      LIni.WriteString(SECT_DB_NAME, 'Protocol', 'sqlite');
-      LIni.WriteInteger(SECT_DB_NAME, 'Port', 5432);
-      LIni.WriteString(SECT_DB_NAME, 'Host', 'localhost');
-      LIni.WriteString(SECT_DB_NAME, 'DataBase', 'masterdb.db');
-      LIni.WriteString(SECT_DB_NAME, 'User', '');
-      LIni.WriteString(SECT_DB_NAME, 'Paswd', '');
-      LIni.WriteString(SECT_DB_NAME, 'Lib', LSqliteDll);
-
-      LIni.WriteInteger(SECT_BASE_NAME, SERVER_PORT, 9095);
-      LIni.WriteBool(SECT_BASE_NAME, 'Debug', True);
-      LIni.WriteInteger(SECT_BASE_NAME, 'LogLevel', 2);
-      LIni.WriteString(SECT_BASE_NAME, WEB_FOLDER, 'D:\Desenv\repos\redefraterna\web');
-      LIni.WriteString(SECT_BASE_NAME, LICMAN_URL, 'http://localhost:9050');
-      LIni.WriteInteger(SECT_BASE_NAME, 'SystemID', REDEFRATERNA_ID);
-
-      LIni.UpdateFile;
-    end;
-  finally
-    LIni.Free;
-  end;
 end;
 
 procedure IndexPage(Req: THorseRequest; Res: THorseResponse);
@@ -97,10 +52,12 @@ end;
 
 procedure InitializeServer;
 begin
-  GConfigEnv.ConfigFileName := IncludeTrailingPathDelimiter(ExtractFilePath(ParamStr(0))) + REDEFRATERNA_CONFIG_FILE_NAME;
-  GConfigEnv.SystemID := REDEFRATERNA_ID;
+  // Garante que o diretório de trabalho seja a pasta do executável
+  SetCurrentDir(ExtractFilePath(ParamStr(0)));
 
-  EnsureDefaultConfFile;
+  // Força CP_UTF8 globalmente para que strings, JSONs e HTMLs trafeguem em UTF-8 puro
+  SetMultiByteConversionCodePage(CP_UTF8);
+  SetMultiByteRTLFileSystemCodePage(CP_UTF8);
 
   // Registro centralizado dos middlewares (CORS, Servidor Estático Dinâmico, Permissões e Ping)
   RegisterAppMiddlewares;

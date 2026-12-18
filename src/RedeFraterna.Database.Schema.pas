@@ -17,7 +17,7 @@ interface
 uses
   Classes, SysUtils, SyncObjs, DB, ZConnection, ZDataset,
   twapi.SQLBuilder, twapi.TextFileLog, twapi.LicMan,
-  RedeFraterna.Constants, RedeFraterna.Database.Seeds;
+  RedeFraterna.Database.Seeds;
 
 type
   { TRedeFraternaSchema }
@@ -29,7 +29,6 @@ type
     class procedure CreateIndexSafe(AConn: TZConnection; const AIndexSQL: string);
     class function EnsureColumnExists(AConn: TZConnection; const ATableName, AColumnName, AColumnDef: string): Boolean;
   public
-    class procedure EnsureMasterSchema(AConn: TZConnection);
     class procedure EnsureTenantSchema(AConn: TZConnection);
   end;
 
@@ -121,102 +120,6 @@ begin
   end;
 end;
 
-class procedure TRedeFraternaSchema.EnsureMasterSchema(AConn: TZConnection);
-var
-  LBuilder: ISQLCreateTableBuilder;
-  LProtocol, LDbKey: string;
-  LQry: TZQuery;
-begin
-  if (AConn = nil) or (not AConn.Connected) then Exit;
-
-  GSchemaLock.Enter;
-  try
-    LDbKey := 'MASTER:' + LowerCase(Trim(AConn.Database));
-    if GInitializedSchemas.IndexOf(LDbKey) >= 0 then Exit;
-
-    LProtocol := AConn.Protocol;
-    SetDefaultSQLDialect(StringToSQLDialect(LProtocol));
-
-    if SameText(LProtocol, 'sqlite') then
-    begin
-      AConn.ExecuteDirect('PRAGMA busy_timeout = 5000;');
-      AConn.ExecuteDirect('PRAGMA journal_mode = WAL;');
-    end;
-
-    LBuilder := SQLCreateTable('tb_sistema', LProtocol)
-      .IfNotExists
-      .AddPrimaryKey('id', True)
-      .AddVarchar('tenant_name', 60, True)
-      .AddVarchar('tenant_alias', 30, True)
-      .AddVarchar('tenant_dbname', 100, True)
-      .AddInteger('sistema', True)
-      .AddVarchar('tenant_doc', 30)
-      .AddVarchar('tenant_fone', 30)
-      .AddDate('tenant_dt_limite', True);
-
-    CreateTableIfNotExists(AConn, LBuilder);
-    EnsureColumnExists(AConn, 'tb_sistema', 'tenant_dbname', 'VARCHAR(100)');
-    CreateIndexSafe(AConn, 'CREATE INDEX IF NOT EXISTS idx_tb_sistema_lookup ON tb_sistema(tenant_alias, sistema)');
-
-    // Garante o tenant 'redefraterna' (ou 'ume') no MasterDB
-    LQry := TZQuery.Create(nil);
-    try
-      LQry.Connection := AConn;
-      LQry.SQL.Text := 'SELECT COUNT(*) FROM tb_sistema WHERE UPPER(tenant_alias) = ''REDEFRATERNA'' AND sistema = :sis';
-      LQry.ParamByName('sis').AsInteger := REDEFRATERNA_ID;
-      LQry.Open;
-      if LQry.Fields[0].AsInteger = 0 then
-      begin
-        LQry.Close;
-        LQry.SQL.Text :=
-          'INSERT INTO tb_sistema (tenant_name, tenant_alias, tenant_dbname, sistema, tenant_doc, tenant_fone, tenant_dt_limite) ' +
-          'VALUES (:name, :alias, :db, :sis, :doc, :fone, :dt)';
-        LQry.ParamByName('name').AsString := 'UME - Cachoeira do Sul';
-        LQry.ParamByName('alias').AsString := 'redefraterna';
-        if SameText(LProtocol, 'sqlite') then
-          LQry.ParamByName('db').AsString := 'redefraterna_db.db'
-        else
-          LQry.ParamByName('db').AsString := 'redefraterna_db';
-        LQry.ParamByName('sis').AsInteger := REDEFRATERNA_ID;
-        LQry.ParamByName('doc').AsString := '00.000.000/0001-00';
-        LQry.ParamByName('fone').AsString := '(51) 3722-0000';
-        LQry.ParamByName('dt').AsDate := EncodeDate(2099, 12, 31);
-        LQry.ExecSQL;
-      end;
-
-      // Também garante o alias curto 'ume' apontando para o mesmo banco
-      LQry.Close;
-      LQry.SQL.Text := 'SELECT COUNT(*) FROM tb_sistema WHERE UPPER(tenant_alias) = ''UME'' AND sistema = :sis';
-      LQry.ParamByName('sis').AsInteger := REDEFRATERNA_ID;
-      LQry.Open;
-      if LQry.Fields[0].AsInteger = 0 then
-      begin
-        LQry.Close;
-        LQry.SQL.Text :=
-          'INSERT INTO tb_sistema (tenant_name, tenant_alias, tenant_dbname, sistema, tenant_doc, tenant_fone, tenant_dt_limite) ' +
-          'VALUES (:name, :alias, :db, :sis, :doc, :fone, :dt)';
-        LQry.ParamByName('name').AsString := 'UME - Cachoeira do Sul';
-        LQry.ParamByName('alias').AsString := 'ume';
-        if SameText(LProtocol, 'sqlite') then
-          LQry.ParamByName('db').AsString := 'redefraterna_db.db'
-        else
-          LQry.ParamByName('db').AsString := 'redefraterna_db';
-        LQry.ParamByName('sis').AsInteger := REDEFRATERNA_ID;
-        LQry.ParamByName('doc').AsString := '00.000.000/0001-00';
-        LQry.ParamByName('fone').AsString := '(51) 3722-0000';
-        LQry.ParamByName('dt').AsDate := EncodeDate(2099, 12, 31);
-        LQry.ExecSQL;
-      end;
-    finally
-      LQry.Free;
-    end;
-
-    GInitializedSchemas.Add(LDbKey);
-  finally
-    GSchemaLock.Leave;
-  end;
-end;
-
 class procedure TRedeFraternaSchema.EnsureTenantSchema(AConn: TZConnection);
 var
   LProtocol, LDbKey: string;
@@ -233,13 +136,7 @@ begin
     SetDefaultSQLDialect(StringToSQLDialect(LProtocol));
 
     if StringToSQLDialect(LProtocol) = sdPostgreSQL then
-      AConn.ExecuteDirect('CREATE SEQUENCE IF NOT EXISTS seq_global_id START 1;')
-    else
-    begin
-      AConn.ExecuteDirect('PRAGMA busy_timeout = 5000;');
-      AConn.ExecuteDirect('PRAGMA journal_mode = WAL;');
-      AConn.ExecuteDirect('PRAGMA foreign_keys = ON;');
-    end;
+      AConn.ExecuteDirect('CREATE SEQUENCE IF NOT EXISTS seq_global_id START 1;');
 
   // 1. Tabela: usuarios
   // Perfis: A = Administrador (acesso global UME), O = Operador do Sistema (vinculado a centro_id), F = Operador da Família (vinculado a centro_id)

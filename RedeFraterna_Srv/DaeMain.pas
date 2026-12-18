@@ -7,7 +7,7 @@ interface
 
 uses
   Classes, SysUtils, DaemonApp, Horse,
-  twapi.Types, RedeFraterna.Core, RedeFraterna.Constants;
+  twapi.Types, RedeFraterna.Core;
 
 type
 
@@ -95,9 +95,6 @@ end;
 
 procedure TDaemonMain.DataModuleStart(Sender: TCustomDaemon; var OK: Boolean);
 begin
-  GConfigEnv.ConfigFileName := IncludeTrailingPathDelimiter(ExtractFilePath(ParamStr(0))) + REDEFRATERNA_CONFIG_FILE_NAME;
-  GConfigEnv.SystemID       := REDEFRATERNA_ID;
-
   try
     LogService('Executando DataModuleStart...');
     TThread.CreateAnonymousThread(@RunHorse).Start;

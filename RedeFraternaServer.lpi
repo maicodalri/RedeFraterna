@@ -77,14 +77,6 @@
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>
-        <Filename Value="src\RedeFraterna.Initialize.pas"/>
-        <IsPartOfProject Value="True"/>
-      </Unit>
-      <Unit>
-        <Filename Value="src\RedeFraterna.Constants.pas"/>
-        <IsPartOfProject Value="True"/>
-      </Unit>
-      <Unit>
         <Filename Value="src\RedeFraterna_Console.Write.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>

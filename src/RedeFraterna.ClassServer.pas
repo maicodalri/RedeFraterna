@@ -9,7 +9,7 @@ uses
   Classes, SysUtils, ZConnection, ZDataset,
   twapi.Types, twapi.TextFileLog, twapi.SQLBuilder,
   twapi.Controller.PoolConn, twapi.Auth,
-  RedeFraterna.Database.Schema, RedeFraterna.Constants,
+  RedeFraterna.Database.Schema,
   twapi.Argon2Helper;
 
 type

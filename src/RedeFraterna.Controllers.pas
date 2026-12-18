@@ -20,7 +20,7 @@ uses
   Horse, Horse.Commons, ZConnection, ZDataset, DataSet.Serialize,
   twapi.Types, twapi.SQLBuilder, twapi.Controller, twapi.Controller.PoolConn,
   twapi.Auth, twapi.LicMan, twapi.TextFileLog,
-  RedeFraterna.Constants, RedeFraterna.Database.Schema, RedeFraterna.ClassServer;
+  RedeFraterna.Database.Schema, RedeFraterna.ClassServer;
 
 type
   TCurrentRequestUser = record
@@ -303,78 +303,29 @@ end;
 
 class function TRedeFraternaControllers.ResolveTenantDBName(const ATenantAlias: string): string;
 var
-  LMasterConn, LTmpl: TZConnection;
-  LQryMaster: TZQuery;
-  LMasterDB, LAlias, LTenantDB, LErrorMsg, LLogoB64: string;
+  lTmpl: TZConnection;
+  lAlias, lTenantDB, lErrorMsg, lLogoB64: string;
 begin
-  LAlias := Trim(ATenantAlias);
-  if LAlias = '' then
-    LAlias := 'redefraterna';
+  lAlias := Trim(ATenantAlias);
+  if lAlias = '' then
+    lAlias := 'redefraterna';
 
-  LTenantDB := '';
-  LErrorMsg := '';
-  LLogoB64 := '';
-  LTmpl := TZeosConnectionPool.GetTampleteConnection;
+  lTenantDB := '';
+  lErrorMsg := '';
+  lLogoB64 := '';
 
-  // 1. Tenta resolver prioritariamente via License Manager da nova versão do TWAPI (TTwLicMan)
-  try
-    if TTwLicMan.ValidarTenant(LAlias, LTenantDB, LErrorMsg, LLogoB64) and (Trim(LTenantDB) <> '') then
-    begin
-      if SameText(LTmpl.Protocol, 'sqlite') then
-        Result := ExtractFileName(Trim(LTenantDB))
-      else
-        Result := Trim(LTenantDB);
-      Exit;
-    end;
-  except
-    // Fallback local caso o LicMan não esteja acessível em consulta pública sem login
-    LTenantDB := '';
-  end;
-
-  if SameText(LTmpl.Protocol, 'sqlite') then
-    LMasterDB := ExtractFileName(LTmpl.Database)
-  else
-    LMasterDB := LTmpl.Database;
-  if Trim(LMasterDB) = '' then
-    LMasterDB := 'masterdb.db';
-
-  LMasterConn := TZeosConnectionPool.GetInstance.Acquire(LMasterDB);
-  try
-    TRedeFraternaSchema.EnsureMasterSchema(LMasterConn);
-    LQryMaster := TZQuery.Create(nil);
-    try
-      LQryMaster.Connection := LMasterConn;
-      LQryMaster.SQL.Text :=
-        'SELECT tenant_dbname FROM tb_sistema ' +
-        'WHERE UPPER(tenant_alias) = UPPER(:alias) AND sistema = :sis';
-      LQryMaster.ParamByName('alias').AsString := LAlias;
-      LQryMaster.ParamByName('sis').AsInteger := REDEFRATERNA_ID;
-      LQryMaster.Open;
-      if not LQryMaster.IsEmpty then
-        LTenantDB := Trim(LQryMaster.FieldByName('tenant_dbname').AsString);
-    finally
-      LQryMaster.Free;
-    end;
-  finally
-    TZeosConnectionPool.GetInstance.Release(LMasterConn);
-  end;
-
-  if LTenantDB = '' then
+  if not TTwLicMan.ValidarTenant(lAlias, lTenantDB, lErrorMsg, lLogoB64) or (Trim(lTenantDB) = '') then
   begin
-    if SameText(LTmpl.Protocol, 'sqlite') then
-    begin
-      if FileExists(IncludeTrailingPathDelimiter(ExtractFilePath(ParamStr(0))) + 'RedeFraterna.db') then
-        Result := 'RedeFraterna.db'
-      else
-        Result := 'redefraterna_db.db';
-    end
-    else
-      Result := 'redefraterna_db';
-  end
-  else if SameText(LTmpl.Protocol, 'sqlite') then
-    Result := ExtractFileName(LTenantDB)
+    if Trim(lErrorMsg) = '' then
+      lErrorMsg := Format('Tenant "%s" não encontrado no LicMan.', [lAlias]);
+    raise Exception.Create(lErrorMsg);
+  end;
+
+  lTmpl := TZeosConnectionPool.GetTampleteConnection;
+  if SameText(lTmpl.Protocol, DB_TYPE_SQLITE) then
+    Result := ExtractFileName(Trim(lTenantDB))
   else
-    Result := LTenantDB;
+    Result := Trim(lTenantDB);
 end;
 
 class function TRedeFraternaControllers.ObterConfiguracaoEntidadeJSON(AConn: TZConnection): TJSONObject;
